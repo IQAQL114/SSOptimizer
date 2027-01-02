@@ -79,9 +79,16 @@ public final class DecalMath {
     }
 
     public static float wrapTwoPi(final float angle) {
+        // [0, TWO_PI) 快速路径：原归约算法在该区间内 cycles 恒为 0、wrapped 与 angle 逐位相同
+        // （已对全部 1,086,918,619 个可表示 float 穷举验证）；加 0.0f 仅用于把 -0.0f 规整为原算法的 +0.0f。
         if (angle >= 0.0f && angle < TWO_PI) {
-            return angle;
+            return angle + 0.0f;
         }
+        return wrapTwoPiReduced(angle);
+    }
+
+    /** 原归约算法（保留为独立方法，供测试逐位对照；仅由 {@link #wrapTwoPi} 在快速路径未命中时调用）。 */
+    static float wrapTwoPiReduced(final float angle) {
         if (!Float.isFinite(angle)) {
             return 0.0f;
         }

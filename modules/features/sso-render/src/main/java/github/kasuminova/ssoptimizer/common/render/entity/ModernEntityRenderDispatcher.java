@@ -245,7 +245,8 @@ public final class ModernEntityRenderDispatcher {
                 }
                 return ModernEntityKind.STRONG_BARRIER;
             }
-            if (modern.ssoptimizer$canRenderModernParallel(layer, viewport)) {
+            final String gateFailure = modern.ssoptimizer$parallelGateFailureReason(layer, viewport, statsEnabled);
+            if (gateFailure == null) {
                 if (!modern.ssoptimizer$prepareMainThreadVisibility(layer, viewport)) {
                     return ModernEntityKind.SKIP;
                 }
@@ -266,11 +267,10 @@ public final class ModernEntityRenderDispatcher {
                 return modern.ssoptimizer$modernEntityKind();
             }
             if (statsEnabled) {
-                final String reason = modern.ssoptimizer$parallelFallbackReason(layer, viewport);
                 if (type == Ship.class) {
-                    FRAME_STATS.recordShipFallback(reason);
+                    FRAME_STATS.recordShipFallback(gateFailure);
                 } else {
-                    FRAME_STATS.recordFallbackReason(reason);
+                    FRAME_STATS.recordFallbackReason(gateFailure);
                 }
             }
             if (type == Ship.class) {

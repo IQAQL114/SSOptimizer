@@ -44,6 +44,8 @@ final class StrideSchedulerImpl extends SchedPad2 implements JobScheduler {
     private static final VarHandle PARKED_MASK;
     private static final StrideJfrEvents.StrideBatchEvent BATCH_PROBE = new StrideJfrEvents.StrideBatchEvent();
     private static final StrideJfrEvents.StrideBatchSummaryEvent SUMMARY_PROBE = new StrideJfrEvents.StrideBatchSummaryEvent();
+    /** 只读启用探针：JFR 关闭时避免每次调用 waitForCompletion 都新建 Event 对象。 */
+    private static final StrideJfrEvents.StrideWaitEvent WAIT_PROBE = new StrideJfrEvents.StrideWaitEvent();
 
     static {
         try {
@@ -615,8 +617,8 @@ final class StrideSchedulerImpl extends SchedPad2 implements JobScheduler {
             return;
         }
         if (callerSpinNanos > 0L) {
-            final StrideJfrEvents.StrideWaitEvent spinEvent = new StrideJfrEvents.StrideWaitEvent();
-            final boolean recordSpin = spinEvent.isEnabled();
+            final boolean recordSpin = WAIT_PROBE.isEnabled();
+            final StrideJfrEvents.StrideWaitEvent spinEvent = recordSpin ? new StrideJfrEvents.StrideWaitEvent() : null;
             if (recordSpin) {
                 spinEvent.batchId = batchId;
                 spinEvent.kind = "CALLER_SPIN";
@@ -645,8 +647,8 @@ final class StrideSchedulerImpl extends SchedPad2 implements JobScheduler {
             }
         }
         if ((int) StrideBatchSlot.REMAINING.getAcquire(slot) != 0) {
-            final StrideJfrEvents.StrideWaitEvent parkEvent = new StrideJfrEvents.StrideWaitEvent();
-            final boolean recordPark = parkEvent.isEnabled();
+            final boolean recordPark = WAIT_PROBE.isEnabled();
+            final StrideJfrEvents.StrideWaitEvent parkEvent = recordPark ? new StrideJfrEvents.StrideWaitEvent() : null;
             if (recordPark) {
                 parkEvent.batchId = batchId;
                 parkEvent.kind = "CALLER_PARK";
@@ -847,8 +849,8 @@ final class StrideSchedulerImpl extends SchedPad2 implements JobScheduler {
                 PARKED_MASK.getAndBitwiseAnd(StrideSchedulerImpl.this, ~bit);
                 return;
             }
-            final StrideJfrEvents.StrideWaitEvent parkEvent = new StrideJfrEvents.StrideWaitEvent();
-            final boolean recordPark = parkEvent.isEnabled();
+            final boolean recordPark = WAIT_PROBE.isEnabled();
+            final StrideJfrEvents.StrideWaitEvent parkEvent = recordPark ? new StrideJfrEvents.StrideWaitEvent() : null;
             if (recordPark) {
                 parkEvent.batchId = StrideTelemetryContext.MISSING_ID;
                 parkEvent.kind = "WORKER_PARK";

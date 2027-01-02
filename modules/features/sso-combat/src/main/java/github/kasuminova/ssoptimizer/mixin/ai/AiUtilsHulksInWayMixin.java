@@ -38,13 +38,14 @@ public abstract class AiUtilsHulksInWayMixin {
                                                          final Vector2f to,
                                                          final boolean smallerRadius,
                                                          final CallbackInfoReturnable<Boolean> cir) {
-        final Ship[] blockingShips = BlockingShipsSnapshot.currentOrNull();
+        final Ship[] blockingShips = BlockingShipsSnapshot.currentBuffer();
         if (blockingShips == null) {
             return;
         }
+        final int blockingCount = BlockingShipsSnapshot.currentLength();
         Profiler.begin("Checking if ship hulks are in the way");
         try {
-            if (blockingShips.length == 0) {
+            if (blockingCount == 0) {
                 cir.setReturnValue(false);
                 return;
             }
@@ -60,7 +61,7 @@ public abstract class AiUtilsHulksInWayMixin {
             final Bounds targetBounds = target.getExactBounds();
 
             float maxBlock = 0.0f;
-            for (int i = 0, n = blockingShips.length; i < n; i++) {
+            for (int i = 0, n = blockingCount; i < n; i++) {
                 final Ship other = blockingShips[i];
                 final Ship otherParent = other.getParentStation();
                 if (otherParent != null && otherParent == shipParent) {

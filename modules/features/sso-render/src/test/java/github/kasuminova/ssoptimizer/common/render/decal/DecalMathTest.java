@@ -77,6 +77,74 @@ class DecalMathTest {
         assertEquals(155.0f, DecalMath.advanceOffscreenIntensity(255.0f, 0.1f), 1e-3f);
     }
 
+    private static int floatBits(final float value) {
+        return Float.floatToRawIntBits(value);
+    }
+
+    private static void assertWrapTwoPiBitwiseEqual(final float angle) {
+        assertEquals(floatBits(DecalMath.wrapTwoPiReduced(angle)),
+                floatBits(DecalMath.wrapTwoPi(angle)),
+                "angle=" + angle + " bits=" + Integer.toHexString(floatBits(angle)));
+    }
+
+    @Test
+    void wrapTwoPiMatchesLegacyReductionBitwiseOnBoundaries() {
+        final float[] boundaries = {
+                Float.NaN, Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY,
+                0.0f, -0.0f, Float.MIN_VALUE, -Float.MIN_VALUE,
+                Float.MIN_NORMAL, -Float.MIN_NORMAL, Float.MAX_VALUE, -Float.MAX_VALUE,
+                DecalMath.TWO_PI, -DecalMath.TWO_PI, DecalMath.PI, -DecalMath.PI,
+                Math.nextDown(DecalMath.TWO_PI), Math.nextUp(DecalMath.TWO_PI),
+                Math.nextDown(-DecalMath.TWO_PI), Math.nextUp(-DecalMath.TWO_PI),
+                Math.nextDown(0.0f), Math.nextUp(0.0f),
+                1.0f, -1.0f, 0.5f, -0.5f,
+                2.0f * DecalMath.TWO_PI, -2.0f * DecalMath.TWO_PI,
+                3.0f * DecalMath.TWO_PI, -3.0f * DecalMath.TWO_PI,
+                100.0f * DecalMath.TWO_PI, -100.0f * DecalMath.TWO_PI,
+                1.0e6f, -1.0e6f, 1.0e10f, -1.0e10f, 1.0e30f, -1.0e30f
+        };
+        for (final float angle : boundaries) {
+            assertWrapTwoPiBitwiseEqual(angle);
+        }
+        // 快速路径 [0, TWO_PI) 必须逐位保持输入（含 -0.0f -> +0.0f 的符号规整）。
+        assertEquals(0.0f, DecalMath.wrapTwoPi(0.0f));
+        assertEquals(0, floatBits(DecalMath.wrapTwoPi(0.0f)));
+        assertEquals(0, floatBits(DecalMath.wrapTwoPi(-0.0f)));
+        assertEquals(floatBits(Math.nextDown(DecalMath.TWO_PI)),
+                floatBits(DecalMath.wrapTwoPi(Math.nextDown(DecalMath.TWO_PI))));
+        for (final float special : new float[]{Float.NaN, Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY}) {
+            assertEquals(0.0f, DecalMath.wrapTwoPi(special));
+            assertEquals(0, floatBits(DecalMath.wrapTwoPi(special)));
+        }
+    }
+
+    @Test
+    void wrapTwoPiMatchesLegacyReductionBitwiseAcrossDeterministicSweeps() {
+        // 均匀步进覆盖 [0, TWO_PI)、正负多圈区间与大幅值区。
+        for (int i = 0; i < 4096; i++) {
+            assertWrapTwoPiBitwiseEqual(DecalMath.TWO_PI * (i / 4096.0f));
+            assertWrapTwoPiBitwiseEqual(-DecalMath.TWO_PI * (i / 4096.0f));
+        }
+        // 确定性伪随机位模式覆盖符号位、指数位与尾数位的任意组合。
+        int state = 0x13579BDF;
+        for (int i = 0; i < 200_000; i++) {
+            state = DecalMath.xorshift32(state);
+            final float angle = Float.intBitsToFloat(state);
+            if (Float.isFinite(angle)) {
+                assertWrapTwoPiBitwiseEqual(angle);
+            }
+        }
+        // 2 的幂量级与极值邻域。
+        for (int exp = -149; exp <= 127; exp++) {
+            final float base = (float) Math.pow(2.0, exp);
+            assertWrapTwoPiBitwiseEqual(base);
+            assertWrapTwoPiBitwiseEqual(-base);
+            assertWrapTwoPiBitwiseEqual(base * 1.5f);
+            assertWrapTwoPiBitwiseEqual(base * DecalMath.TWO_PI);
+            assertWrapTwoPiBitwiseEqual(-base * DecalMath.TWO_PI);
+        }
+    }
+
     @Test
     void fastSinAccuracyAcrossFullAndWrappedRanges() {
         for (int i = -1000; i <= 1000; i++) {
